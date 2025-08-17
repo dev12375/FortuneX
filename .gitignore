@@ -1,0 +1,9 @@
+dapp/node_modules
+dapp/.env
+dapp/.DS_Store
+dapp/package-lock.json
+
+solidity/node_modules
+solidity/.env
+solidity/.DS_Store
+solidity/package-lock.json

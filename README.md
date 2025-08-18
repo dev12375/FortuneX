@@ -1,12 +1,12 @@
-# FOMO3D - Privacy-First Last Player Wins Game
+# FortuneX - Privacy-First Last Player Wins Game
 
 > 🎮 A decentralized last-player-wins game built with Zama's FHEVM for complete privacy and security.
 
 ## 🌟 Overview
 
-FOMO3D is the first privacy-preserving blockchain game that combines the excitement of last-player-wins mechanics with cutting-edge Fully Homomorphic Encryption (FHE) technology. Unlike traditional blockchain games where all transaction data is publicly visible, FOMO3D encrypts all sensitive betting information while maintaining the transparency and security benefits of blockchain technology.
+FortuneX is the first privacy-preserving blockchain game that combines the excitement of last-player-wins mechanics with cutting-edge Fully Homomorphic Encryption (FHE) technology. Unlike traditional blockchain games where all transaction data is publicly visible, FortuneX encrypts all sensitive betting information while maintaining the transparency and security benefits of blockchain technology.
 
-**🔗 Live Demo:** [https://fomo3d-fhevm.vercel.app](https://fomo3d-fhevm.vercel.app)
+**🔗 Live Demo:** [https://b75b12e6.fortune-x.pages.dev/game](https://b75b12e6.fortune-x.pages.dev/game)
 
 ## 🎯 Game Concept
 
@@ -27,7 +27,7 @@ FOMO3D is the first privacy-preserving blockchain game that combines the excitem
 ## 🏗️ Architecture
 
 ```
-FOMO3D/
+FortuneX/
 ├── solidity/          # Smart contracts (FHEVM)
 │   ├── contracts/     # Solidity contracts
 │   ├── deploy/        # Deployment scripts
@@ -52,8 +52,8 @@ FOMO3D/
 ### 1. Clone the Repository
 
 ```bash
-git clone https://github.com/your-username/fomo3d-fhevm.git
-cd fomo3d-fhevm
+https://github.com/dev12375/FortuneX.git
+cd FortuneX
 ```
 
 ### 2. Smart Contract Setup
@@ -222,7 +222,6 @@ npm run verify  # Verify on Etherscan
 ### Frontend
 The frontend is configured for Vercel deployment:
 
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https://github.com/your-username/fomo3d-fhevm)
 
 ## 🤝 Contributing
 
@@ -246,13 +245,5 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 ## ⚠️ Disclaimer
 
 This is experimental software running on a testnet for educational and demonstration purposes. Do not use real funds beyond what you can afford to lose. The project is provided as-is for showcasing FHEVM technology capabilities.
-
-## 🔗 Links
-
-- **Live Demo**: [https://fomo3d-fhevm.vercel.app](https://fomo3d-fhevm.vercel.app)
-- **Zama FHEVM**: [https://docs.zama.ai/fhevm](https://docs.zama.ai/fhevm)
-- **Smart Contract**: [View on Sepolia Etherscan](https://sepolia.etherscan.io)
-
----
 
 **Built with ❤️ and cutting-edge FHE technology**

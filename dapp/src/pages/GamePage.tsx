@@ -1,499 +1,518 @@
-import { useState, useEffect } from 'react'
+import React, { useState, useEffect } from 'react'
 import { useAccount } from 'wagmi'
+import { Button, Card, CardBody, CardHeader, Chip } from '@heroui/react'
 import { 
-  Card, 
-  CardBody, 
-  CardHeader, 
-  Button, 
-  Input, 
-  Chip, 
-  Progress,
-  Divider,
-  Spinner
-} from '@heroui/react'
-import { 
-  Play, 
   Trophy, 
   Clock, 
-  Coins, 
-  Eye, 
-  EyeOff, 
-  Crown,
-  Target,
+  Users, 
+  AlertTriangle, 
+  Sparkles,
+  Play,
   Zap,
   Shield,
-  AlertTriangle,
-  CheckCircle
+  Timer,
+  Coins,
+  Plus,
+  Crown
 } from 'lucide-react'
+import { useFHEVM } from '@/contexts/FHEVMContext'
 import { useGameContract } from '@/lib/hooks/useGameContract'
-import { fheService } from '@/lib/fhe-service'
-import { formatDistanceToNow, format } from 'date-fns'
-import toast from 'react-hot-toast'
 
 export default function GamePage() {
   const { address, isConnected } = useAccount()
+  const { instance, isInitialized } = useFHEVM()
   const { 
-    gameStatus, 
-    txLoading, 
-    startGame, 
-    placeBet, 
-    endGame, 
-    revealBets,
-    decryptTotalBets,
-    getPlayerTotalBets
+    currentPool, 
+    pools, 
+    gameStats,
+    createPool, 
+    stakeInCurrentPool, 
+    finalizePool,
+    claimWinnerPrize,
+    loading, 
+    txLoading,
+    fetchCurrentPool,
+    fetchAllPools,
+    fetchGameStats
   } = useGameContract()
+  
 
-  const [betAmount, setBetAmount] = useState('')
-  const [revealedBets, setRevealedBets] = useState<string | null>(null)
-  const [showBets, setShowBets] = useState(false)
-  const [decrypting, setDecrypting] = useState(false)
+  const [error, setError] = useState('')
 
-  // Check if user has any bets
-  const [hasEncryptedBets, setHasEncryptedBets] = useState(false)
-
+  // Refresh data on component mount
   useEffect(() => {
-    const checkUserBets = async () => {
-      if (!address) return
-      
-      const encryptedBets = await getPlayerTotalBets()
-      setHasEncryptedBets(encryptedBets !== null && encryptedBets !== '0')
+    if (isConnected) {
+      fetchGameStats()
+      fetchCurrentPool()
+      fetchAllPools()
     }
+  }, [isConnected, fetchGameStats, fetchCurrentPool, fetchAllPools])
 
-    checkUserBets()
-  }, [address, getPlayerTotalBets, gameStatus])
+  // Format time in MM:SS
+  const formatTime = (seconds: number) => {
+    const mins = Math.floor(seconds / 60)
+    const secs = seconds % 60
+    return `${mins.toString().padStart(2, "0")}:${secs.toString().padStart(2, "0")}`
+  }
 
-  const handlePlaceBet = async () => {
-    if (!betAmount || parseFloat(betAmount) < 0.01) {
-      toast.error('Minimum bet is 0.01 ETH')
+  const handleStake = async () => {
+    if (!address || !isConnected) {
+      setError('Please connect your wallet')
       return
     }
 
-    await placeBet(betAmount)
-    setBetAmount('')
-  }
+    if (!currentPool || !currentPool.isActive) {
+      setError('No active pool to stake in')
+      return
+    }
 
-  const handleRevealBets = async () => {
-    setDecrypting(true)
     try {
-      const decrypted = await decryptTotalBets()
-      if (decrypted) {
-        setRevealedBets(decrypted)
-        setShowBets(true)
-        toast.success('Bets decrypted successfully!')
-      }
-    } catch (error) {
-      toast.error('Failed to decrypt bets')
-    } finally {
-      setDecrypting(false)
+      setError('')
+      await stakeInCurrentPool()
+    } catch (err: any) {
+      setError(err.message || 'Failed to stake')
     }
   }
 
-  const getTimeLeftDisplay = () => {
-    if (!gameStatus?.active || gameStatus.timeLeft <= 0) return "Game Ended"
-    
+  const handleCreatePool = async () => {
+    if (!address || !isConnected) {
+      setError('Please connect your wallet')
+      return
+    }
+
     try {
-      return formatDistanceToNow(new Date(Date.now() + gameStatus.timeLeft * 1000), { addSuffix: true })
-    } catch {
-      return `${Math.floor(gameStatus.timeLeft / 60)}m ${gameStatus.timeLeft % 60}s`
+      setError('')
+      console.log('🚀 Starting pool creation...')
+      console.log('📄 Contract address:', '0x594f4e8b3691922cA28B7a87865Aae9327eB1ce9')
+      console.log('👤 User address:', address)
+      
+      await createPool()
+    } catch (err: any) {
+      console.error('❌ Pool creation failed:', err)
+      setError(err.message || 'Failed to create pool')
     }
   }
 
-  const getGameEndTime = () => {
-    if (!gameStatus?.endTime) return "Not Set"
-    
-    try {
-      return format(new Date(gameStatus.endTime * 1000), 'MMM dd, yyyy HH:mm:ss')
-    } catch {
-      return "Invalid Date"
-    }
-  }
-
-  const isOwner = address === '0x1234567890abcdef1234567890abcdef12345678' // Replace with actual owner check
+  // Calculate time remaining for current pool
+  const timeRemaining = currentPool 
+    ? Math.max(0, currentPool.endTime - Math.floor(Date.now() / 1000))
+    : 0
 
   return (
-    <div className="space-y-8 max-w-6xl mx-auto">
-      {/* Page Header */}
-      <div className="text-center space-y-4">
-        <h1 className="text-4xl md:text-5xl font-bold bg-gradient-to-r from-purple-400 to-pink-400 bg-clip-text text-transparent">
-          FOMO3D Game
-        </h1>
-        <p className="text-gray-400 text-lg">
-          Privacy-preserving last-player-wins gaming experience
-        </p>
-      </div>
+    <div className="min-h-screen bg-gradient-to-br from-background via-background to-muted">
+      <div className="container mx-auto px-4 py-8">
+        {/* Header */}
+        <div className="text-center mb-8">
+          <div className="inline-flex items-center gap-2 px-4 py-2 bg-primary/10 border border-primary/20 rounded-full text-primary font-medium mb-6">
+            <Crown className="w-4 h-4" />
+            Multi-Pool Arena
+          </div>
+          
+          <h1 className="text-4xl md:text-6xl font-bold bg-gradient-to-r from-primary to-accent bg-clip-text text-transparent mb-4">
+            FORTUNE-X
+          </h1>
+          
+          <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
+            Last player wins 95% of the pool! Stake 0.1 ETH to extend countdown by 10 minutes
+          </p>
+        </div>
 
-      {/* Connection Warning */}
-      {!isConnected && (
-        <Card className="border border-yellow-500/30 bg-yellow-500/10">
-          <CardBody className="p-6">
-            <div className="flex items-center gap-3">
-              <AlertTriangle className="w-6 h-6 text-yellow-400" />
-              <div>
-                <h3 className="text-yellow-400 font-semibold">Wallet Not Connected</h3>
-                <p className="text-yellow-200 text-sm">
-                  Please connect your wallet to participate in the game.
-                </p>
-              </div>
-            </div>
-          </CardBody>
-        </Card>
-      )}
-
-      {/* FHE Status Warning */}
-      {isConnected && !fheService.isReady() && (
-        <Card className="border border-red-500/30 bg-red-500/10">
-          <CardBody className="p-6">
-            <div className="flex items-center gap-3">
-              <Shield className="w-6 h-6 text-red-400" />
-              <div>
-                <h3 className="text-red-400 font-semibold">Privacy Layer Not Ready</h3>
-                <p className="text-red-200 text-sm">
-                  FHEVM is still initializing. Please wait for the privacy layer to be ready.
-                </p>
-              </div>
-            </div>
-          </CardBody>
-        </Card>
-      )}
-
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        {/* Game Status Panel */}
-        <div className="lg:col-span-2 space-y-6">
-          {/* Main Game Status */}
-          <Card className="glass-dark border border-white/20">
-            <CardHeader className="pb-3">
-              <div className="flex items-center justify-between w-full">
-                <h2 className="text-2xl font-bold text-white flex items-center gap-2">
-                  <Target className="w-6 h-6 text-purple-400" />
-                  Game Status
-                </h2>
-                <Chip
-                  color={gameStatus?.active ? "success" : "default"}
-                  variant="flat"
-                  startContent={gameStatus?.active ? <Zap className="w-4 h-4" /> : <Clock className="w-4 h-4" />}
-                >
-                  {gameStatus?.active ? "Active" : "Inactive"}
-                </Chip>
-              </div>
-            </CardHeader>
-            <CardBody className="space-y-6">
-              {gameStatus ? (
-                <>
-                  {/* Game Stats Grid */}
-                  <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                    <div className="text-center space-y-2">
-                      <div className="w-12 h-12 mx-auto bg-purple-500/20 rounded-lg flex items-center justify-center">
-                        <Trophy className="w-6 h-6 text-purple-400" />
-                      </div>
-                      <p className="text-gray-400 text-sm">Round</p>
-                      <p className="text-white font-bold text-xl">#{gameStatus.roundId}</p>
-                    </div>
-                    
-                    <div className="text-center space-y-2">
-                      <div className="w-12 h-12 mx-auto bg-yellow-500/20 rounded-lg flex items-center justify-center">
-                        <Coins className="w-6 h-6 text-yellow-400" />
-                      </div>
-                      <p className="text-gray-400 text-sm">Prize Pool</p>
-                      <p className="text-white font-bold text-xl prize-gradient">
-                        {parseFloat(gameStatus.prizePool).toFixed(4)} ETH
-                      </p>
-                    </div>
-                    
-                    <div className="text-center space-y-2">
-                      <div className="w-12 h-12 mx-auto bg-green-500/20 rounded-lg flex items-center justify-center">
-                        <Clock className="w-6 h-6 text-green-400" />
-                      </div>
-                      <p className="text-gray-400 text-sm">Time Left</p>
-                      <p className="text-white font-bold text-lg timer-pulse">
-                        {getTimeLeftDisplay()}
-                      </p>
-                    </div>
-                    
-                    <div className="text-center space-y-2">
-                      <div className="w-12 h-12 mx-auto bg-pink-500/20 rounded-lg flex items-center justify-center">
-                        <Crown className="w-6 h-6 text-pink-400" />
-                      </div>
-                      <p className="text-gray-400 text-sm">Leader</p>
-                      <p className="text-white font-bold text-sm font-mono">
-                        {gameStatus.leader !== '0x0000000000000000000000000000000000000000' 
-                          ? `${gameStatus.leader.slice(0, 6)}...${gameStatus.leader.slice(-4)}`
-                          : "None"
-                        }
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Progress Bar for Time Left */}
-                  {gameStatus.active && gameStatus.timeLeft > 0 && (
-                    <div className="space-y-2">
-                      <div className="flex justify-between text-sm">
-                        <span className="text-gray-400">Game Progress</span>
-                        <span className="text-white">{Math.floor(gameStatus.timeLeft / 60)}m {gameStatus.timeLeft % 60}s</span>
-                      </div>
-                      <Progress
-                        value={Math.min((gameStatus.timeLeft / 600) * 100, 100)}
-                        color="primary"
-                        className="w-full"
-                        classNames={{
-                          indicator: "bg-gradient-to-r from-purple-500 to-pink-500"
-                        }}
-                      />
-                    </div>
-                  )}
-
-                  {/* Game End Information */}
-                  <div className="bg-black/40 rounded-lg p-4 space-y-2">
-                    <div className="flex justify-between items-center">
-                      <span className="text-gray-400">Game End Time:</span>
-                      <span className="text-white font-mono text-sm">{getGameEndTime()}</span>
-                    </div>
-                    <div className="flex justify-between items-center">
-                      <span className="text-gray-400">Winner Gets:</span>
-                      <span className="text-green-400 font-semibold">95% of Prize Pool</span>
-                    </div>
-                    <div className="flex justify-between items-center">
-                      <span className="text-gray-400">Platform Fee:</span>
-                      <span className="text-gray-300">5%</span>
-                    </div>
-                  </div>
-
-                  {/* Action Buttons */}
-                  <div className="flex gap-3">
-                    {!gameStatus.active && isOwner && (
-                      <Button
-                        color="primary"
-                        variant="solid"
-                        startContent={<Play className="w-4 h-4" />}
-                        onClick={startGame}
-                        isLoading={txLoading}
-                        className="bg-gradient-to-r from-purple-500 to-pink-500"
-                      >
-                        Start New Game
-                      </Button>
-                    )}
-                    
-                    {gameStatus.active && gameStatus.timeLeft <= 0 && (
-                      <Button
-                        color="success"
-                        variant="solid"
-                        startContent={<Trophy className="w-4 h-4" />}
-                        onClick={endGame}
-                        isLoading={txLoading}
-                      >
-                        End Game & Distribute Prize
-                      </Button>
-                    )}
-                  </div>
-                </>
-              ) : (
-                <div className="text-center py-8">
-                  <Spinner size="lg" color="primary" />
-                  <p className="text-gray-400 mt-4">Loading game status...</p>
+        {/* Error Display */}
+        {error && (
+          <Card className="border border-destructive/30 bg-destructive/5 mb-8">
+            <CardBody className="p-6">
+              <div className="flex items-center gap-4">
+                <AlertTriangle className="w-8 h-8 text-destructive flex-shrink-0" />
+                <div>
+                  <h3 className="font-bold text-destructive text-lg">Error</h3>
+                  <p className="text-destructive/80">{error}</p>
                 </div>
-              )}
+              </div>
             </CardBody>
           </Card>
+        )}
 
-          {/* Betting Panel */}
-          {gameStatus?.active && gameStatus.timeLeft > 0 && (
-            <Card className="glass-dark border border-white/20">
+        {/* Connection Warning */}
+        {!isConnected && (
+          <Card className="border border-amber-500/30 bg-amber-50/80 mb-8">
+            <CardBody className="p-6">
+              <div className="flex items-center gap-4">
+                <AlertTriangle className="w-8 h-8 text-amber-600 flex-shrink-0" />
+                <div>
+                  <h3 className="font-bold text-amber-800 text-lg">Connect Your Wallet</h3>
+                  <p className="text-amber-700">Please connect your wallet to participate in pools.</p>
+                </div>
+              </div>
+            </CardBody>
+          </Card>
+        )}
+
+
+
+        <div className="grid lg:grid-cols-3 gap-8">
+          {/* Main Game Area */}
+          <div className="lg:col-span-2 space-y-6">
+            {/* Current Pool */}
+            {currentPool ? (
+              <Card className="border-2 border-primary/20 shadow-xl">
+                <CardHeader className="text-center pb-4 bg-gradient-to-r from-primary/5 to-accent/5">
+                  <div className="flex items-center justify-center gap-2 mb-2">
+                    <Trophy className="h-6 w-6 text-primary" />
+                    <h2 className="text-2xl font-bold">Pool #{currentPool.poolId}</h2>
+                  </div>
+                  <div className="text-5xl font-bold text-primary mb-2">
+                    {currentPool.totalPrize} ETH
+                  </div>
+                  <Chip 
+                    color={currentPool.isActive ? "success" : "default"}
+                    variant="flat"
+                    className="text-sm"
+                  >
+                    {currentPool.isActive ? "Active" : "Ended"}
+                  </Chip>
+                </CardHeader>
+
+                <CardBody className="space-y-6 p-6">
+                  {/* Countdown */}
+                  <div className="text-center">
+                    <div className="flex items-center justify-center gap-2 mb-2">
+                      <Clock className="h-5 w-5 text-accent" />
+                      <span className="text-sm text-muted-foreground">Time Remaining</span>
+                    </div>
+                    <div
+                      className={`text-4xl font-mono font-bold ${
+                        timeRemaining < 60 ? "text-destructive animate-pulse" : "text-accent"
+                      }`}
+                    >
+                      {formatTime(timeRemaining)}
+                    </div>
+                  </div>
+
+                  <div className="border-t border-border my-6"></div>
+
+                  {/* Game Info */}
+                  <div className="grid grid-cols-2 gap-4 text-center">
+                    <div>
+                      <div className="flex items-center justify-center gap-1 mb-1">
+                        <Users className="h-4 w-4 text-muted-foreground" />
+                        <span className="text-sm text-muted-foreground">Participants</span>
+                      </div>
+                      <div className="text-2xl font-bold">{currentPool.participants}</div>
+                    </div>
+                    <div>
+                      <div className="flex items-center justify-center gap-1 mb-1">
+                        <Zap className="h-4 w-4 text-muted-foreground" />
+                        <span className="text-sm text-muted-foreground">Last Player</span>
+                      </div>
+                      <div className="text-sm font-mono bg-muted px-2 py-1 rounded">
+                        {currentPool.lastPlayer}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="border-t border-border my-6"></div>
+
+                  {/* Action Buttons */}
+                  <div className="text-center space-y-4">
+                    {timeRemaining > 0 && currentPool.isActive ? (
+                      // Pool is still active - show stake button
+                      <>
+                        <div className="text-sm text-muted-foreground">Stake 0.1 ETH to extend by 10 minutes</div>
+                        <Button
+                          size="lg"
+                          className="w-full text-lg font-bold bg-primary hover:bg-primary/90"
+                          onClick={handleStake}
+                          disabled={!isConnected || txLoading}
+                        >
+                          {txLoading ? (
+                            <div className="flex items-center gap-2">
+                              <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
+                              Processing...
+                            </div>
+                          ) : (
+                            <>
+                              <Coins className="mr-2 h-5 w-5" />
+                              Stake 0.1 ETH
+                            </>
+                          )}
+                        </Button>
+                      </>
+                    ) : timeRemaining === 0 && currentPool.isActive ? (
+                      // Pool has ended but not finalized - show finalize button
+                      <>
+                        <div className="text-sm text-destructive">⏰ Pool has ended! It needs to be finalized.</div>
+                        <Button
+                          size="lg"
+                          className="w-full text-lg font-bold bg-orange-500 hover:bg-orange-600"
+                          onClick={() => finalizePool(currentPool.poolId)}
+                          disabled={!isConnected || txLoading}
+                        >
+                          {txLoading ? (
+                            <div className="flex items-center gap-2">
+                              <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
+                              Processing...
+                            </div>
+                          ) : (
+                            <>
+                              <Trophy className="mr-2 h-5 w-5" />
+                              Finalize Pool
+                            </>
+                          )}
+                        </Button>
+                      </>
+                    ) : (
+                      // Pool has been finalized
+                      <div className="text-center space-y-4">
+                        <div className="text-sm text-muted-foreground">🏆 Pool has been finalized</div>
+                        <div className="text-sm text-primary font-semibold">
+                          Winner: {currentPool.winner}
+                        </div>
+                        
+                        {/* Claim Prize Button for Winner */}
+                        {address && currentPool.winner && 
+                         address.toLowerCase() === currentPool.winner.toLowerCase() && (
+                          <div className="space-y-2">
+                            <div className="text-sm text-green-600 font-medium">
+                              🎉 Congratulations! You won this pool!
+                            </div>
+                            <Button
+                              size="lg"
+                              className="w-full text-lg font-bold bg-green-600 hover:bg-green-700"
+                              onClick={() => claimWinnerPrize(currentPool.poolId)}
+                              disabled={!isConnected || txLoading}
+                            >
+                              {txLoading ? (
+                                <div className="flex items-center gap-2">
+                                  <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
+                                  Claiming...
+                                </div>
+                              ) : (
+                                <>
+                                  <Trophy className="mr-2 h-5 w-5" />
+                                  Claim Prize ({(parseFloat(currentPool.totalPrize) * 0.95).toFixed(3)} ETH)
+                                </>
+                              )}
+                            </Button>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Prize Distribution */}
+                  <div className="bg-muted/50 p-4 rounded-lg">
+                    <h4 className="font-semibold mb-2">Prize Distribution</h4>
+                    <div className="space-y-1 text-sm">
+                      <div className="flex justify-between">
+                        <span>Winner (95%)</span>
+                        <span className="font-bold text-primary">
+                          {(parseFloat(currentPool.totalPrize) * 0.95).toFixed(3)} ETH
+                        </span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span>Platform Fee (5%)</span>
+                        <span className="text-muted-foreground">
+                          {(parseFloat(currentPool.totalPrize) * 0.05).toFixed(3)} ETH
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Privacy Notice */}
+                  <div className="bg-green-50/50 border border-green-200 p-4 rounded-lg">
+                    <div className="flex items-start gap-3">
+                      <Shield className="w-5 h-5 text-green-600 flex-shrink-0 mt-0.5" />
+                      <div>
+                        <h4 className="font-semibold text-green-800 mb-1">Privacy Protected</h4>
+                        <p className="text-sm text-green-700">
+                          Using Zama FHEVM technology, your participation data is encrypted to ensure fairness while protecting privacy.
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                </CardBody>
+              </Card>
+            ) : !loading && (
+              <Card className="border-2 border-dashed border-muted-foreground/30">
+                <CardBody className="p-8 text-center">
+                  <Trophy className="w-16 h-16 text-muted-foreground/50 mx-auto mb-4" />
+                  <h2 className="text-2xl font-bold text-muted-foreground mb-2">No Active Pool</h2>
+                  <p className="text-muted-foreground mb-6">
+                    Create the first pool to start the game!
+                  </p>
+                  <Button
+                    size="lg"
+                    className="bg-primary hover:bg-primary/90"
+                    onClick={handleCreatePool}
+                    disabled={!isConnected || txLoading}
+                  >
+                    <Plus className="mr-2 h-5 w-5" />
+                    Create First Pool
+                  </Button>
+                </CardBody>
+              </Card>
+            )}
+          </div>
+
+          {/* Sidebar */}
+          <div className="space-y-6">
+            {/* Game Stats */}
+            {gameStats && (
+              <Card>
+                <CardHeader>
+                  <h3 className="text-xl font-bold">Game Statistics</h3>
+                </CardHeader>
+                <CardBody className="space-y-3">
+                  <div className="flex justify-between">
+                    <span>Total Pools:</span>
+                    <span className="font-bold">{gameStats.totalPools}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Current Active Pool:</span>
+                    <span className="font-bold">{gameStats.currentActivePool || 'None'}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Contract Balance:</span>
+                    <span className="font-bold">{gameStats.contractBalance} ETH</span>
+                  </div>
+                </CardBody>
+              </Card>
+            )}
+
+            {/* Create Pool */}
+            <Card>
               <CardHeader>
-                <h3 className="text-xl font-bold text-white flex items-center gap-2">
-                  <Coins className="w-5 h-5 text-yellow-400" />
-                  Place Your Bet
+                <h3 className="text-xl font-bold flex items-center gap-2">
+                  <Plus className="h-5 w-5" />
+                  Create Pool
                 </h3>
               </CardHeader>
               <CardBody className="space-y-4">
-                <div className="space-y-2">
-                  <label className="text-gray-300 text-sm font-medium">Bet Amount (ETH)</label>
-                  <Input
-                    type="number"
-                    placeholder="0.01"
-                    min="0.01"
-                    step="0.01"
-                    value={betAmount}
-                    onChange={(e) => setBetAmount(e.target.value)}
-                    startContent={<Coins className="w-4 h-4 text-gray-400" />}
-                    classNames={{
-                      input: "text-white",
-                      inputWrapper: "bg-black/40 border border-white/20"
-                    }}
-                  />
-                  <p className="text-gray-400 text-xs">
-                    Minimum bet: 0.01 ETH • Each bet extends timer by 10 minutes
-                  </p>
-                </div>
-
-                <Button
-                  color="primary"
-                  variant="solid"
-                  size="lg"
-                  startContent={<Target className="w-5 h-5" />}
-                  onClick={handlePlaceBet}
-                  isLoading={txLoading}
-                  isDisabled={!isConnected || !fheService.isReady() || !betAmount || parseFloat(betAmount) < 0.01}
-                  className="w-full bg-gradient-to-r from-purple-500 to-pink-500 text-white font-semibold"
-                >
-                  {txLoading ? 'Placing Bet...' : 'Place Encrypted Bet'}
-                </Button>
-
-                <div className="bg-blue-500/10 border border-blue-500/30 rounded-lg p-3">
-                  <div className="flex items-center gap-2">
-                    <Shield className="w-4 h-4 text-blue-400" />
-                    <span className="text-blue-300 text-sm font-medium">Privacy Protected</span>
+                {!currentPool ? (
+                  // No pool exists
+                  <div className="space-y-3">
+                    <div className="text-sm text-muted-foreground">
+                      No active pool. Create the first pool!
+                    </div>
+                    <Button 
+                      className="w-full bg-primary hover:bg-primary/90"
+                      onClick={handleCreatePool}
+                      disabled={!isConnected || txLoading}
+                    >
+                      {txLoading ? "Creating..." : "Create First Pool"}
+                    </Button>
                   </div>
-                  <p className="text-blue-200 text-xs mt-1">
-                    Your bet amount is encrypted using FHEVM technology and remains completely private.
-                  </p>
+                ) : timeRemaining > 0 && currentPool.isActive ? (
+                  // Pool is still active
+                  <div className="text-center space-y-2">
+                    <div className="text-sm text-muted-foreground">Pool #{currentPool.poolId} is still active</div>
+                    <div className="text-xs text-muted-foreground">Wait for current pool to end</div>
+                  </div>
+                ) : timeRemaining === 0 && currentPool.isActive ? (
+                  // Pool ended but not finalized
+                  <div className="space-y-3">
+                    <div className="text-sm text-orange-600">
+                      ⏰ Current pool has ended. You can create a new pool (it will auto-finalize the previous one).
+                    </div>
+                    <Button 
+                      className="w-full bg-primary hover:bg-primary/90"
+                      onClick={handleCreatePool}
+                      disabled={!isConnected || txLoading}
+                    >
+                      {txLoading ? "Creating..." : "Create New Pool"}
+                    </Button>
+                  </div>
+                ) : (
+                  // Pool finalized - can create new one
+                  <div className="space-y-3">
+                    <div className="text-sm text-muted-foreground">
+                      Previous pool completed. Ready for new pool!
+                    </div>
+                    <Button 
+                      className="w-full bg-primary hover:bg-primary/90"
+                      onClick={handleCreatePool}
+                      disabled={!isConnected || txLoading}
+                    >
+                      {txLoading ? "Creating..." : "Create New Pool"}
+                    </Button>
+                  </div>
+                )}
+                <div className="text-xs text-muted-foreground text-center">
+                  Creates pool with 0.1 ETH stake
                 </div>
               </CardBody>
             </Card>
-          )}
-        </div>
 
-        {/* User Stats Panel */}
-        <div className="space-y-6">
-          {/* Personal Stats */}
-          <Card className="glass-dark border border-white/20">
-            <CardHeader>
-              <h3 className="text-xl font-bold text-white flex items-center gap-2">
-                <Shield className="w-5 h-5 text-green-400" />
-                Your Stats
-              </h3>
-            </CardHeader>
-            <CardBody className="space-y-4">
-              {isConnected ? (
-                <>
-                  <div className="space-y-3">
-                    <div className="flex justify-between items-center">
-                      <span className="text-gray-400">Wallet:</span>
-                      <code className="text-purple-300 text-sm">
-                        {address?.slice(0, 6)}...{address?.slice(-4)}
-                      </code>
-                    </div>
-                    
-                    <div className="flex justify-between items-center">
-                      <span className="text-gray-400">Encrypted Bets:</span>
-                      <Chip
-                        color={hasEncryptedBets ? "success" : "default"}
-                        variant="flat"
-                        size="sm"
-                      >
-                        {hasEncryptedBets ? "Yes" : "None"}
-                      </Chip>
-                    </div>
-
-                    {showBets && revealedBets && (
-                      <div className="flex justify-between items-center">
-                        <span className="text-gray-400">Total Bets:</span>
-                        <span className="text-green-400 font-semibold">
-                          {parseFloat(revealedBets).toFixed(4)} ETH
-                        </span>
-                      </div>
-                    )}
-                  </div>
-
-                  <Divider className="bg-white/10" />
-
-                  {/* Reveal Bets Section */}
-                  <div className="space-y-3">
-                    <div className="flex items-center justify-between">
-                      <span className="text-gray-300 text-sm font-medium">Bet Revelation</span>
-                      <Button
-                        size="sm"
-                        variant="light"
-                        startContent={showBets ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                        onClick={() => setShowBets(!showBets)}
-                        className="text-gray-400 hover:text-white"
-                      >
-                        {showBets ? 'Hide' : 'Show'}
-                      </Button>
-                    </div>
-
-                    {showBets && (
-                      <div className="space-y-3">
-                        {!revealedBets ? (
-                          <Button
-                            color="warning"
-                            variant="flat"
-                            size="sm"
-                            startContent={<Eye className="w-4 h-4" />}
-                            onClick={handleRevealBets}
-                            isLoading={decrypting}
-                            isDisabled={!hasEncryptedBets}
-                            className="w-full"
-                          >
-                            {decrypting ? 'Decrypting...' : 'Reveal My Bets'}
-                          </Button>
-                        ) : (
-                          <div className="bg-green-500/10 border border-green-500/30 rounded-lg p-3">
-                            <div className="flex items-center gap-2">
-                              <CheckCircle className="w-4 h-4 text-green-400" />
-                              <span className="text-green-300 text-sm">Bets Revealed</span>
-                            </div>
-                            <p className="text-green-200 text-xs mt-1">
-                              Your total bets: {parseFloat(revealedBets).toFixed(4)} ETH
-                            </p>
-                          </div>
-                        )}
-
-                        <Button
-                          color="primary"
+            {/* Pool History */}
+            {pools.length > 0 && (
+              <Card>
+                <CardHeader>
+                  <h3 className="text-xl font-bold">Pool History</h3>
+                </CardHeader>
+                <CardBody className="space-y-3">
+                  {pools.slice(0, 5).map((pool) => (
+                    <div
+                      key={pool.poolId}
+                      className="p-3 rounded-lg border border-border"
+                    >
+                      <div className="flex justify-between items-start mb-2">
+                        <span className="font-semibold">Pool #{pool.poolId}</span>
+                        <Chip 
+                          color={pool.isActive ? "success" : "default"}
                           variant="flat"
                           size="sm"
-                          startContent={<Trophy className="w-4 h-4" />}
-                          onClick={revealBets}
-                          isLoading={txLoading}
-                          isDisabled={!hasEncryptedBets}
-                          className="w-full"
                         >
-                          Submit to Leaderboard
-                        </Button>
+                          {pool.isActive ? "Active" : "Ended"}
+                        </Chip>
                       </div>
-                    )}
+                      <div className="text-lg font-bold text-primary mb-1">
+                        {pool.totalPrize} ETH
+                      </div>
+                      <div className="text-sm text-muted-foreground">
+                        {pool.participants} participants
+                      </div>
+                      {pool.winner && !pool.isActive && (
+                        <div className="space-y-2 mt-2">
+                          <div className="text-xs text-muted-foreground">
+                            Winner: {pool.winner}
+                          </div>
+                          
+                          {/* Claim button for winner */}
+                          {address && pool.winner && 
+                           address.toLowerCase() === pool.winner.toLowerCase() && (
+                            <Button
+                              size="sm"
+                              className="w-full text-xs bg-green-600 hover:bg-green-700"
+                              onClick={() => claimWinnerPrize(pool.poolId)}
+                              disabled={!isConnected || txLoading}
+                            >
+                              {txLoading ? "Claiming..." : "Claim Prize"}
+                            </Button>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </CardBody>
+              </Card>
+            )}
 
-                    <p className="text-gray-400 text-xs">
-                      Reveal your bets to appear on the public leaderboard while keeping individual bet amounts private.
-                    </p>
-                  </div>
-                </>
-              ) : (
-                <div className="text-center py-6">
-                  <Shield className="w-8 h-8 text-gray-500 mx-auto mb-2" />
-                  <p className="text-gray-400 text-sm">Connect wallet to view stats</p>
-                </div>
-              )}
-            </CardBody>
-          </Card>
-
-          {/* Game Info */}
-          <Card className="glass-dark border border-white/20">
-            <CardHeader>
-              <h3 className="text-xl font-bold text-white">Game Info</h3>
-            </CardHeader>
-            <CardBody className="space-y-3 text-sm">
-              <div className="flex justify-between">
-                <span className="text-gray-400">Min Bet:</span>
-                <span className="text-white">0.01 ETH</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-gray-400">Timer Extension:</span>
-                <span className="text-white">10 minutes</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-gray-400">Winner Share:</span>
-                <span className="text-green-400">95%</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-gray-400">Platform Fee:</span>
-                <span className="text-gray-300">5%</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-gray-400">Privacy:</span>
-                <span className="text-blue-400">FHEVM Encrypted</span>
-              </div>
-            </CardBody>
-          </Card>
+            {/* Game Rules */}
+            <Card>
+              <CardHeader>
+                <h3 className="text-xl font-bold">Game Rules</h3>
+              </CardHeader>
+              <CardBody className="space-y-2 text-sm">
+                <div>• Anyone can create a pool</div>
+                <div>• Previous pool must end before creating new one</div>
+                <div>• Stake 0.1 ETH to extend countdown by 10 minutes</div>
+                <div>• Last player wins 95% of the pool</div>
+                <div>• Platform takes 5% service fee</div>
+                <div>• Game ends when countdown reaches zero</div>
+                <div>• FHEVM protects privacy data</div>
+              </CardBody>
+            </Card>
+          </div>
         </div>
       </div>
     </div>

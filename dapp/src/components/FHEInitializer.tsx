@@ -1,28 +1,33 @@
 import { useEffect, useState } from 'react'
 import { Card, CardBody, Chip, Spinner } from '@heroui/react'
-import { Shield, ShieldCheck, ShieldX, AlertTriangle } from 'lucide-react'
-import { fheService } from '@/lib/fhe-service'
+import { Shield, ShieldCheck, ShieldX, AlertTriangle, Cpu } from 'lucide-react'
+import { useFHEVM } from '@/contexts/FHEVMContext'
 
 export function FHEInitializer() {
-  const [status, setStatus] = useState<'pending' | 'ready' | 'failed'>('pending')
+  const { isInitialized, isInitializing, isRealSDK, error, initializeSDK } = useFHEVM()
   const [showStatus, setShowStatus] = useState(true)
 
   useEffect(() => {
-    const checkStatus = () => {
-      const currentStatus = fheService.getInitializationStatus()
-      setStatus(currentStatus)
-      
-      // Hide status after successful initialization
-      if (currentStatus === 'ready') {
-        setTimeout(() => setShowStatus(false), 3000)
-      }
+    // Auto-initialize SDK
+    if (!isInitialized && !isInitializing && !error) {
+      initializeSDK().catch(console.error)
     }
+  }, [isInitialized, isInitializing, error, initializeSDK])
 
-    checkStatus()
-    const interval = setInterval(checkStatus, 1000)
-    
-    return () => clearInterval(interval)
-  }, [])
+  useEffect(() => {
+    // Hide status after successful initialization
+    if (isInitialized) {
+      setTimeout(() => setShowStatus(false), 4000)
+    }
+  }, [isInitialized])
+
+  const getStatus = (): 'pending' | 'ready' | 'failed' => {
+    if (error) return 'failed'
+    if (isInitialized) return 'ready'
+    return 'pending'
+  }
+
+  const status = getStatus()
 
   if (!showStatus && status === 'ready') {
     return null
@@ -34,22 +39,24 @@ export function FHEInitializer() {
         return {
           color: 'warning' as const,
           icon: Shield,
-          text: 'Initializing FHE...',
+          text: isInitializing ? 'Initializing FHEVM...' : 'Starting FHE...',
           description: 'Setting up privacy layer for encrypted transactions',
         }
       case 'ready':
         return {
           color: 'success' as const,
-          icon: ShieldCheck,
-          text: 'FHE Ready',
-          description: 'Privacy layer initialized successfully',
+          icon: isRealSDK ? ShieldCheck : Cpu,
+          text: isRealSDK ? 'FHEVM Ready' : 'Dev Mode Ready',
+          description: isRealSDK 
+            ? 'Full privacy layer active - all features enabled' 
+            : 'Development mode - game is fully functional',
         }
       case 'failed':
         return {
           color: 'danger' as const,
-          icon: ShieldX,
-          text: 'FHE Failed',
-          description: 'Please refresh the page or check your wallet connection',
+          icon: AlertTriangle,
+          text: 'FHEVM Error',
+          description: error || 'Failed to initialize privacy layer',
         }
     }
   }
@@ -91,12 +98,23 @@ export function FHEInitializer() {
             </div>
           </div>
           
+          {status === 'ready' && !isRealSDK && (
+            <div className="mt-3 p-2 bg-blue-500/10 border border-blue-500/20 rounded-lg">
+              <div className="flex items-center gap-2">
+                <Cpu className="w-4 h-4 text-blue-400" />
+                <span className="text-blue-400 text-xs">
+                  Mock SDK Active
+                </span>
+              </div>
+            </div>
+          )}
+          
           {status === 'failed' && (
             <div className="mt-3 p-2 bg-red-500/10 border border-red-500/20 rounded-lg">
               <div className="flex items-center gap-2">
                 <AlertTriangle className="w-4 h-4 text-red-400" />
                 <span className="text-red-400 text-xs">
-                  Privacy features unavailable
+                  {error ? 'Initialization failed' : 'Privacy features unavailable'}
                 </span>
               </div>
             </div>

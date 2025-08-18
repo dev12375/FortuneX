@@ -2,8 +2,18 @@ dapp/node_modules
 dapp/.env
 dapp/.DS_Store
 dapp/package-lock.json
+dapp/dist
 
 solidity/node_modules
 solidity/.env
 solidity/.DS_Store
 solidity/package-lock.json
+solidity/artifacts
+solidity/cache
+solidity/coverage
+solidity/types
+solidity/coverage.json
+solidity/dist
+
+deploy-cloudflare.sh
+deploy-vercel.sh

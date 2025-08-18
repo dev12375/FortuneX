@@ -1,10 +1,20 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tsconfigPaths from 'vite-tsconfig-paths'
+import { nodePolyfills } from 'vite-plugin-node-polyfills'
+import tailwindcss from '@tailwindcss/vite'
 
 // https://vitejs.dev/config/
 export default defineConfig({
-  plugins: [react(), tsconfigPaths()],
+  plugins: [
+    react(), 
+    tsconfigPaths(),
+    tailwindcss(),
+    nodePolyfills({
+      // Whether to polyfill `node:` protocol imports.
+      protocolImports: true,
+    })
+  ],
   define: {
     global: 'globalThis',
   },
@@ -24,7 +34,22 @@ export default defineConfig({
     },
   },
   optimizeDeps: {
-    include: ['react', 'react-dom', 'ethers', 'viem', 'wagmi'],
-    exclude: ['@zama-fhe/relayer-sdk']
+    include: [
+      'react', 
+      'react-dom', 
+      'ethers', 
+      'viem', 
+      'wagmi',
+      'buffer',
+      'process',
+      'util',
+      'crypto-browserify'
+    ],
+  },
+  ssr: {
+    noExternal: ['@zama-fhe/relayer-sdk']
+  },
+  worker: {
+    format: 'es'
   },
 })

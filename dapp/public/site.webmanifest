@@ -1,0 +1,17 @@
+{
+  "name": "Fortune-X FOMO3D",
+  "short_name": "Fortune-X",
+  "description": "A privacy-first last-player-wins game built with Zama's FHEVM",
+  "icons": [
+    {
+      "src": "/vite.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ],
+  "theme_color": "#000000",
+  "background_color": "#000000",
+  "display": "standalone",
+  "start_url": "/",
+  "scope": "/"
+}

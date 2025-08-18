@@ -58,23 +58,25 @@ const func: DeployFunction = async function (hre: HardhatRuntimeEnvironment) {
   console.log("═══════════════════════════════════════");
   console.log(`🎮 FOMO3D: ${fomo3dAddress}`);
   console.log(`👤 Owner: ${deployer}`);
-  console.log("\n🎯 Game Rules:");
-  console.log("• Players place encrypted bets (minimum 0.01 ETH)");
-  console.log("• Each bet extends the game by 10 minutes");
-  console.log("• Last player when time runs out wins 95% of the prize pool");
-  console.log("• 5% goes to the deployer as service fee");
-  console.log("• All bet amounts are encrypted using FHEVM for privacy");
+  console.log("\n🎯 Multi-Pool Game Rules:");
+  console.log("• Anyone can create a new pool (0.1 ETH fixed stake)");
+  console.log("• Only one pool can be active at a time (sequential pools)");
+  console.log("• Each stake extends the pool timer by 10 minutes");
+  console.log("• Last player when time runs out wins 95% of the pool");
+  console.log("• 5% goes to the owner as service fee");
+  console.log("• Participant data encrypted using FHEVM for privacy");
   
   console.log("\n🚀 Next Steps:");
-  console.log("1. Call startGame() to begin the first round");
-  console.log("2. Players can then place bets using placeBet()");
-  console.log("3. Game automatically ends when timer expires");
-  console.log("4. Anyone can call endGame() to finalize and distribute prizes");
+  console.log("1. Anyone can call createPool() to start the first pool");
+  console.log("2. Players can then stake using stakeInCurrentPool()");
+  console.log("3. Pool automatically ends when timer expires");
+  console.log("4. Winner can call claimWinnerPrize() to collect rewards");
+  console.log("5. Owner can call claimOwnerFee() to collect service fee");
   
   console.log("\n📊 Privacy Features:");
-  console.log("• Bet amounts are fully encrypted");
-  console.log("• Players can reveal their total bets for leaderboard");
-  console.log("• ZK proofs ensure bet validity");
+  console.log("• Participant IDs are fully encrypted");
+  console.log("• Players can request participation data reveal");
+  console.log("• Sequential pool system ensures focused gameplay");
   
   console.log(`\n🌐 Etherscan: https://sepolia.etherscan.io/address/${fomo3dAddress}`);
 };
